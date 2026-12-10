@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d21">
+<title>Low Cloud — Coastal Reconnaissance</title>
+<style>
+:root{color-scheme:dark;--ink:#101d21;--panel:#182a2d;--edge:#45544a;--paper:#f2e5bc;--quiet:#bac2a5;--gold:#ffcd79;--green:#bcd291}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 15%,#293b38,#101d21 69%);color:var(--paper);font:16px 'Consolas','Courier New',monospace}
+main{width:min(1100px,100%);border:1px solid var(--edge);padding:clamp(10px,2vw,24px);background:#112125;box-shadow:0 16px 65px #080f13aa}
+header,.controls,.controls div,.status{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;margin-bottom:13px;color:var(--quiet);font-size:.82rem;letter-spacing:.14em}
+header .header-actions{display:flex;gap:6px}header strong{color:var(--paper)}header .brand{display:flex;align-items:center;gap:10px}.brand i{width:16px;height:12px;background:var(--gold);clip-path:polygon(0 42%,35% 42%,46% 0,62% 0,62% 42%,100% 42%,100% 65%,62% 65%,62% 100%,46% 100%,35% 65%,0 65%)}
+button{font:inherit;color:var(--paper);background:#213438;border:1px solid #5b695a;cursor:pointer;padding:7px 10px;touch-action:none}
+button:hover{background:#324744}button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.screen{position:relative;overflow:hidden;aspect-ratio:2/1;background:#55756a;border:1px solid #859072;isolation:isolate}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#070c0f21 0 1px,transparent 1px 4px);z-index:3}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;padding:4.8%;background:linear-gradient(90deg,#112126f5 0%,#112126dc 30%,#11212677 53%,transparent 81%);z-index:2}
+.overlay[hidden]{display:none}
+.brief{max-width:460px;width:66%}.eyebrow{font-size:clamp(.65rem,1.25vw,.82rem);letter-spacing:.18em;color:var(--gold);text-transform:uppercase;margin:0 0 .7em}
+h1{font-size:clamp(1.8rem,6.7vw,5.7rem);line-height:.94;letter-spacing:-.095em;margin:0 0 .22em;color:#ffe4a6;text-shadow:4px 4px #825341;font-weight:900}
+.brief p:not(.eyebrow){font-size:clamp(.72rem,1.6vw,1rem);line-height:1.45;margin:.65em 0 1.15em;color:#f7edd1;max-width:36ch}
+.primary{background:var(--gold);color:#252820;border:0;padding:.64em .9em;box-shadow:3px 3px #895440;font-weight:bold;font-size:clamp(.74rem,1.5vw,1rem)}
+.primary:hover{background:#ffe0a9}.launch-key{margin-left:12px;color:#efdfae;font-size:.75rem}
+.status{background:var(--panel);border:1px solid #3d4d47;border-top:0;min-height:43px;padding:8px 12px;font-size:.83rem;color:var(--quiet)}
+#phase{color:var(--green);white-space:nowrap;font-weight:bold}.status .sep{width:1px;height:16px;background:#607062;flex:none}
+.controls{justify-content:space-between;flex-wrap:wrap;margin-top:15px;color:var(--quiet);font-size:.8rem}
+.controls div{gap:5px;white-space:nowrap}
+kbd{font:inherit;color:var(--paper);padding:3px 6px;border:1px solid #516053;background:#203136;min-width:22px;text-align:center}
+.touch{display:none;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:12px}.touch button{padding:10px 0}
+@media(pointer:coarse),(max-width:650px){.touch{display:grid}.launch-key{display:none}}
+@media(max-width:520px){body{padding:4px}header{letter-spacing:.06em;gap:5px}.screen{aspect-ratio:1.5}.screen canvas{object-fit:fill}.brief{width:76%}.controls{gap:8px}.status{font-size:.75rem;gap:7px}}
+</style>
+</head>
+<body>
+<main aria-label="Low Cloud reconnaissance game">
+<header><span class="brand"><i aria-hidden="true"></i><strong>COASTAL AIR SERVICE</strong></span><span class="header-actions"><button id="pause" type="button" hidden>Pause</button><button id="sound" type="button" aria-pressed="false">Sound off</button></span></header>
+<div class="screen">
+<canvas id="view" width="640" height="320" aria-label="Side view of the coast, reconnaissance aircraft and runway"></canvas>
+<div class="overlay" id="overlay">
+<section class="brief" aria-labelledby="title">
+<p class="eyebrow" id="eyebrow">Sortie 01 / Sundown Coast</p>
+<h1 id="title">LOW CLOUD</h1>
+<p id="briefing">Photograph the coastal signal station without being spotted. Bring the film back to the grass strip.</p>
+<button class="primary" id="action" type="button">Start sortie</button><span class="launch-key">ENTER</span>
+</section>
+</div>
+</div>
+<div class="status"><span id="phase">BRIEFING</span><span class="sep" aria-hidden="true"></span><span id="instruction" role="status">Use cloud cover. Leave it only when you’re ready to shoot.</span></div>
+<div class="controls" aria-label="Keyboard controls">
+<div><kbd>↑</kbd><kbd>↓</kbd> Pitch</div><div><kbd>W</kbd><kbd>S</kbd> Throttle</div><div><kbd>X</kbd> Turn</div><div><kbd>Space</kbd> Hold for photo</div><div><kbd>P</kbd> Pause</div>
+</div>
+<div class="touch" aria-label="Touch flight controls">
+<button type="button" data-key="ArrowUp" aria-label="Pitch up">↑</button><button type="button" data-key="ArrowDown" aria-label="Pitch down">↓</button><button type="button" data-key="KeyW" aria-label="Increase throttle">W +</button><button type="button" data-key="KeyS" aria-label="Reduce throttle">S −</button><button type="button" data-key="KeyX">Turn</button><button type="button" data-key="Space">Photo</button>
+</div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('view');
+const g = canvas.getContext('2d');
+const held = new Set();
+const W = 640, H = 320, GROUND = 256, SCALE_X = .58, SCALE_Y = .75;
+const runway = { start: 180, end: 1120 };
+const target = 4180;
+const clouds = [
+  {x: 1290, y: 205, w: 240, h: 50}, {x: 2140, y: 244, w: 290, h: 49},
+  {x: 3040, y: 150, w: 360, h: 68}, {x: 3490, y: 153, w: 375, h: 65},
+  {x: 4390, y: 230, w: 318, h: 58}, {x: 4790, y: 147, w: 255, h: 54},
+  {x: 5430, y: 215, w: 310, h: 59}
+];
+const terrain = [[-400,12],[60,12],[180,0],[1120,0],[1280,8],[1460,27],[1670,48],[1775,34],[1890,48],[2060,20],[2200,-24],[2800,-24],[2980,12],[3250,37],[3460,27],[3650,10],[3920,18],[4060,33],[4315,33],[4430,-24],[4850,-24],[5000,21],[5270,60],[5520,37],[5750,54],[6100,22],[6400,22]];
+const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+const moveToward = (value, goal, step) => value + clamp(goal - value, -step, step);
+function hash(n) {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+function altitude(x) {
+  for (let i=1; i<terrain.length; i++) {
+    const [right, high] = terrain[i];
+    if (x <= right) {
+      const [left, low] = terrain[i-1];
+      return low + (high-low) * clamp((x-left)/(right-left),0,1);
+    }
+  }
+  return terrain[terrain.length-1][1];
+}
+const onRunway = x => x >= runway.start && x <= runway.end;
+function newFlight() {
+  return { x:300, y:0, speed:0, throttle:0, pitch:0, vy:0, dir:1, turn:0,
+    grounded:true, departed:false, cover:false, sight:0, exposure:0, photo:false,
+    bounced:false, seconds:0, notice:'', noticeTime:0 };
+}
+let plane = newFlight();
+let mode = 'brief';
+let cam = 3480;
+let visualTime = 0;
+let audioContext, engine, engineVolume, sound = false;
+function setSound() {
+  sound = !sound;
+  if (sound) {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) { sound = false; return; }
+    if (!audioContext) {
+      audioContext = new Audio();
+      engine = audioContext.createOscillator();
+      engineVolume = audioContext.createGain();
+      engine.type = 'triangle';
+      engineVolume.gain.value = 0;
+      engine.connect(engineVolume).connect(audioContext.destination);
+      engine.start();
+    }
+    audioContext.resume().catch(() => {});
+  }
+  $('sound').textContent = sound ? 'Sound on' : 'Sound off';
+  $('sound').setAttribute('aria-pressed', String(sound));
+}
+function tone(from, to, duration, volume=.06) {
+  if (!sound || !audioContext) return;
+  const osc = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const time = audioContext.currentTime;
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(from,time);
+  osc.frequency.exponentialRampToValueAtTime(to,time+duration);
+  gain.gain.setValueAtTime(volume,time);
+  gain.gain.exponentialRampToValueAtTime(.001,time+duration);
+  osc.connect(gain).connect(audioContext.destination);
+  osc.start(time);
+  osc.stop(time+duration);
+}
+function overlay(eyebrow,title,brief,button) {
+  $('eyebrow').textContent=eyebrow;
+  $('title').textContent=title;
+  $('briefing').textContent=brief;
+  $('action').textContent=button;
+  $('overlay').hidden=false;
+}
+function start() {
+  plane=newFlight();
+  held.clear();
+  cam=plane.x-205/SCALE_X;
+  mode='flight';
+  $('overlay').hidden=true;
+  $('action').blur();
+  updateStatus();
+}
+function pause() {
+  if (mode==='flight') {
+    mode='pause'; held.clear();
+    overlay('Sortie on hold','PAUSED','The flight is paused.','Resume sortie');
+  } else if (mode==='pause') {
+    mode='flight'; $('overlay').hidden=true; $('action').blur();
+  }
+  updateStatus();
+}
+function finish(win, title, brief) {
+  mode=win?'win':'loss';
+  held.clear();
+  const time=Math.round(plane.seconds);
+  overlay(win?'Film recovered / '+Math.floor(time/60)+':'+String(time%60).padStart(2,'0'):'Sortie failed',title,brief,'Fly again');
+  tone(win?330:110,win?660:48,.45);
+  updateStatus();
+}
+function action() {
+  if (mode==='pause') pause();
+  else if (mode!=='flight') start();
+}
+function turn() {
+  if (mode!=='flight') return;
+  if (plane.grounded) {
+    if (plane.speed < 18) plane.dir*=-1;
+    return;
+  }
+  if (!plane.turn && plane.speed>=72) plane.turn=1.15;
+}
+const gameKeys = new Set(['ArrowUp','ArrowDown','KeyW','KeyS','KeyX','Space','KeyP','Escape']);
+window.addEventListener('keydown',event=>{
+  if (event.code==='Enter' && mode!=='flight' && !event.repeat && !event.target.closest?.('button')) {
+    event.preventDefault(); action(); return;
+  }
+  if (!gameKeys.has(event.code) || (event.code==='Space' && event.target.closest?.('button'))) return;
+  if (mode==='flight' || mode==='pause') event.preventDefault();
+  held.add(event.code);
+  if (event.repeat) return;
+  if (event.code==='KeyX') turn();
+  if (event.code==='Escape' || event.code==='KeyP') pause();
+});
+window.addEventListener('keyup',event=>held.delete(event.code));
+window.addEventListener('blur',()=>{
+  held.clear();
+  if (mode==='flight') pause();
+});
+for (const button of document.querySelectorAll('[data-key]')) {
+  const key=button.dataset.key;
+  button.addEventListener('pointerdown',event=>{
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    held.add(key);
+    if (key==='KeyX') turn();
+  });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    button.addEventListener(event,()=>held.delete(key));
+  }
+  button.addEventListener('keydown',event=>{
+    if (!['Enter','Space'].includes(event.code)) return;
+    event.preventDefault();
+    held.add(key);
+    if (key==='KeyX' && !event.repeat) turn();
+  });
+  button.addEventListener('keyup',event=>{
+    if (['Enter','Space'].includes(event.code)) held.delete(key);
+  });
+}
+$('action').addEventListener('click',action);
+$('sound').addEventListener('click',setSound);
+$('pause').addEventListener('click',pause);
+function notice(message) {
+  plane.notice=message;
+  plane.noticeTime=3.7;
+}
+function step(dt) {
+  const p=plane;
+  p.seconds+=dt;
+  p.noticeTime-=dt;
+  p.throttle=clamp(p.throttle+(Number(held.has('KeyW'))-Number(held.has('KeyS')))*.58*dt,0,1);
+  const pitchInput=Number(held.has('ArrowUp'))-Number(held.has('ArrowDown'));
+  p.pitch=moveToward(p.pitch,pitchInput*.48,dt*(pitchInput?1.08:.62));
+  if (p.turn>0) {
+    const previous=p.turn;
+    p.turn=Math.max(0,p.turn-dt);
+    if (previous>.575 && p.turn<=.575) p.dir*=-1;
+  }
+  const turning=p.turn>0;
+  const desiredSpeed=p.grounded?p.throttle*175:p.throttle*177+47-Math.sin(p.pitch)*64-(turning?22:0);
+  p.speed=moveToward(p.speed,desiredSpeed,dt*(p.grounded?(p.throttle<.1?67:48):39));
+  p.x+=p.speed*p.dir*dt*(turning?Math.max(.12,Math.abs(p.turn-.575)/.575):1);
+  if (p.x < -140 || p.x > 6200) {
+    finish(false,'OFF COURSE','You flew beyond the coastal chart. Turn back before the edge of the map.');
+    return;
+  }
+  const floor=altitude(p.x);
+  if (p.grounded) {
+    if (!onRunway(p.x) && p.speed>26) {
+      finish(false,'OVERRUN','You ran out of grass strip. Lift off earlier or touch down with less speed.');
+      return;
+    }
+    p.y=floor;
+    if (p.speed>=91 && p.pitch>=.18 && onRunway(p.x)) {
+      p.grounded=false;
+      p.departed=true;
+      p.y=1;
+      p.vy=12;
+      notice('Airborne. Follow the coast east toward the station.');
+      tone(165,245,.14,.04);
+    } else if (p.photo && p.speed<6 && onRunway(p.x)) {
+      finish(true,'FILM HOME','You stayed unseen, photographed the station, and brought the film back intact.');
+      return;
+    }
+  } else {
+    const stall=p.speed<65 && p.y>floor+1;
+    const lift=Math.sin(p.pitch)*p.speed*.82+(p.speed-115)*.2-11-(stall?38:0)-(turning?10:0);
+    p.vy+= (lift-p.vy)*Math.min(1,dt*2.6);
+    p.y+=p.vy*dt;
+    if (p.y>305) { p.y=305; p.vy=Math.min(0,p.vy); }
+    if (p.y<=floor) {
+      if (!onRunway(p.x)) {
+        finish(false,'DITCHED',floor<0?'The aircraft hit the water. Watch your height on the approach.':'The aircraft hit the terrain. Give the cliffs more clearance.');
+        return;
+      }
+      if (p.speed>132 || p.vy < -54 || p.pitch < -.23) {
+        finish(false,'HARD LANDING','Aim for 70–100 kn and shallow descent. Ease off the pitch before your wheels touch.');
+        return;
+      }
+      if (!p.bounced && (p.speed>104 || p.vy < -32 || p.pitch > .25)) {
+        p.bounced=true;
+        p.y=2;
+        p.vy=21;
+        notice('Bounced! Level out or add power and go around.');
+        tone(90,56,.2);
+      } else if (p.speed<=104 && p.vy>=-32 && p.pitch<=.25) {
+        p.grounded=true;
+        p.bounced=false;
+        p.y=0;
+        p.vy=0;
+        notice('Wheels down. Throttle back to stop on the strip.');
+        tone(175,95,.18);
+      } else {
+        finish(false,'HARD LANDING','The second impact was too rough. Add power after a bounce if you need another approach.');
+        return;
+      }
+    }
+    if (p.y>floor+45) p.bounced=false;
+  }
+  p.cover=clouds.some(c=>Math.abs(p.x-c.x)<c.w*.45 && Math.abs(p.y-c.y)<c.h*.42);
+  const distance=Math.abs(p.x-target);
+  const watched=distance<730 && !p.cover && !p.grounded;
+  p.sight=clamp(p.sight+(watched?(.10+.12*(1-distance/730))*(p.y>155?.77:1):-.44)*dt,0,1);
+  if (p.sight>=1) {
+    finish(false,'SPOTTED','The lookout saw you. Use the last cloud bank and spend less time over the station.');
+    return;
+  }
+  const linedUp=distance<335 && p.y>=64 && p.y<=153 && Math.abs(p.pitch)<.23 && Math.abs(p.vy)<32 && !p.cover && !turning && !p.grounded;
+  if (!p.photo) {
+    p.exposure=clamp(p.exposure+(held.has('Space')&&linedUp?dt:-2*dt),0,.76);
+    if (p.exposure>=.76) {
+      p.photo=true;
+      notice('Photo secured. Turn west for the grass strip.');
+      tone(470,220,.18);
+    }
+  }
+  cam+=(p.x-(p.dir>0?205:435)/SCALE_X-cam)*Math.min(1,dt*3.2);
+}
+let lastStatus='';
+function updateStatus() {
+  $('pause').hidden=mode!=='flight' && mode!=='pause';
+  $('pause').textContent=mode==='pause'?'Resume':'Pause';
+  const p=plane;
+  const distance=Math.abs(p.x-target);
+  let phase, message;
+  if (mode==='brief') [phase,message]=['BRIEFING','Use cloud cover. Leave it only when you’re ready to shoot.'];
+  else if (mode==='pause') [phase,message]=['PAUSED','Press P or resume the sortie.'];
+  else if (mode==='win') [phase,message]=['COMPLETE','Aircraft and film safely returned.'];
+  else if (mode==='loss') [phase,message]=['SORTIE LOST','Fly again to retry the mission.'];
+  else if (p.noticeTime>0) [phase,message]=[p.photo?'RETURN':'IN FLIGHT',p.notice];
+  else if (p.grounded && !p.departed) [phase,message]=['TAKEOFF','Hold W for power. Pull up at 91 kn.'];
+  else if (p.grounded) [phase,message]=[p.photo?'LANDING':'ON THE STRIP',p.photo?'Hold S until the plane stops.':'The camera is still empty. Take off and head east.'];
+  else if (p.speed<65) [phase,message]=['STALL','Add power and lower the nose.'];
+  else if (p.photo) [phase,message]=['RETURN',p.dir===1?'Press X to turn west.':'Land westbound. Aim for 70–100 kn and a shallow descent.'];
+  else if (p.cover) [phase,message]=['IN CLOUD','Hidden from the lookout. Get below the cloud edge for the shot.'];
+  else if (distance<410) [phase,message]=['PHOTO RUN','Fly level at 64–153 ft and hold the photo control.'];
+  else [phase,message]=['OUTBOUND','Head east. Aim for about 110 ft before the last cloud bank.'];
+  const status=phase+'|'+message;
+  if (status!==lastStatus) {
+    $('phase').textContent=phase;
+    $('instruction').textContent=message;
+    lastStatus=status;
+  }
+}
+function rect(x,y,w,h,color) {
+  g.fillStyle=color;
+  g.fillRect(Math.round(x),Math.round(y),w,h);
+}
+function poly(points,color) {
+  g.fillStyle=color;
+  g.beginPath();
+  for (const [i,[x,y]] of points.entries()) {
+    if (i===0) g.moveTo(Math.round(x),Math.round(y));
+    else g.lineTo(Math.round(x),Math.round(y));
+  }
+  g.closePath();
+  g.fill();
+}
+const sx = x => (x-cam)*SCALE_X;
+const sy = y => GROUND-y*SCALE_Y;
+const skyBands=['#405967','#486674','#54747c','#688084','#82948a','#a9a38a','#c4ab88','#d5b18a','#e7b886','#eeb98a','#e9b68b','#d9a78a'];
+function ridge(base,scale,amp,phase,color) {
+  const points=[];
+  for (let x=-4;x<=W+4;x+=4) {
+    const n=(x+cam*scale)/62;
+    const y=base-amp*(.45+.29*Math.sin(n+phase)+.19*Math.sin(n*2.45)+.11*Math.sin(n*4.9));
+    points.push([x,Math.round(y/3)*3],[x+4,Math.round(y/3)*3]);
+  }
+  poly([...points,[W,H],[0,H]],color);
+}
+function sky() {
+  for (let i=0;i<skyBands.length;i++) rect(0,i*19,W,19,skyBands[i]);
+  const sun=519-cam*.008;
+  for (let y=-41;y<=41;y+=2) {
+    const half=Math.sqrt(42*42-y*y);
+    rect(sun-half,133+y,Math.round(half*2),2,y>20?'#ffd09b':'#ffe2a5');
+  }
+  for (let i=0;i<62;i++) {
+    const x=((hash(i+12)*850-cam*.036)%850+850)%850-100;
+    const y=35+hash(i+92)*152;
+    rect(x,y,9+Math.round(hash(i+215)*77),i%5===0?2:1,i%3===0?'#f5c49a55':'#f7deae39');
+  }
+  ridge(223,.045,61,2.2,'#827b83');
+  ridge(233,.095,50,.4,'#646f76');
+  ridge(243,.15,41,4.7,'#486467');
+  rect(0,241,W,79,'#366568');
+  for(let i=0;i<130;i++) {
+    const x=((hash(i+700)*780-cam*.155)%780+780)%780-70;
+    const y=246+hash(i+825)*74;
+    rect(x,y,4+hash(i+930)*26,1,i%3===0?'#77a096':'#4e8280');
+  }
+}
+function terrainArt() {
+  for (let x=0;x<W;x+=3) {
+    const wx=cam+x/SCALE_X;
+    const a=altitude(wx);
+    const col=Math.floor(wx*SCALE_X/3);
+    const n=hash(col);
+    if (a < -21) continue;
+    const y=sy(a)+(a<=0?0:Math.floor(n*3));
+    rect(x,y,3,H-y,n>.65?'#263d38':'#213632');
+    rect(x,y+5,3,23+n*14,n>.58?'#4a5842':'#3b4e3e');
+    rect(x,y,3,4,onRunway(wx)?'#a5a46a':n>.6?'#9c9d62':'#748352');
+    if (n>.48) rect(x,y+9+Math.floor(n*30),3,2,'#637155');
+    if (!onRunway(wx) && a>4 && n>.84) {
+      rect(x,y-3,2,4,'#c0ad6d');
+      rect(x+1,y-6,1,4,'#767b4e');
+    }
+    if (!onRunway(wx) && n>.94 && a>8) {
+      rect(x,y-8,7,7,'#314c3f');
+      rect(x+2,y-11,3,4,'#5e7351');
+    }
+  }
+  for (let x=runway.start+16;x<runway.end-5;x+=43) {
+    const px=sx(x);
+    if (px<-20 || px>W) continue;
+    rect(px,GROUND+2,12,2,'#e4ce8b');
+    rect(px,GROUND+15,6,2,'#667b51');
+  }
+  for (const [x,label] of [[runway.start,'09'],[runway.end,'27']]) {
+    const px=sx(x)+(label==='09'?8:-23);
+    rect(px-3,GROUND+6,23,12,'#263d38');
+    g.font='bold 10px monospace'; g.fillStyle='#ffdc96'; g.fillText(label,px,GROUND+15);
+  }
+  const hangar=sx(475);
+  if (hangar>-60 && hangar<W+30) {
+    rect(hangar,GROUND-13,44,12,'#6b7355');
+    poly([[hangar-3,GROUND-13],[hangar+7,GROUND-21],[hangar+37,GROUND-21],[hangar+48,GROUND-13]],'#b3a874');
+    rect(hangar+10,GROUND-11,23,10,'#3f5043');
+    rect(hangar+12,GROUND-9,19,1,'#849171');
+  }
+}
+function stationArt() {
+  const x=sx(target), y=sy(33);
+  if(x<-72||x>W+72) return;
+  for(let i=-55;i<64;i+=9) {
+    rect(x+i,y-7,2,8,'#263538');
+    rect(x+i,y-6,8,1,'#b1a17a');
+  }
+  rect(x-39,y-17,31,17,'#686955');
+  rect(x-35,y-14,22,11,'#88866a');
+  rect(x-42,y-19,37,3,'#353d3b');
+  rect(x-31,y-12,5,4,'#eabd81');
+  rect(x-21,y-12,5,4,'#eabd81');
+  rect(x+16,y-12,36,12,'#7f7863');
+  rect(x+13,y-14,40,3,'#444946');
+  rect(x+32,y-9,7,9,'#474b42');
+  for(let i=0;i<25;i+=6) {
+    rect(x-9+i*.23,y-i,2,7,'#35463e');
+    rect(x+7-i*.23,y-i,2,7,'#35463e');
+    rect(x-8+i*.24,y-i,16-i*.48,1,'#d4a777');
+  }
+  rect(x-2,y-35,4,15,'#3d4740');
+  poly([[x-16,y-41],[x-9,y-35],[x+7,y-34],[x+17,y-40],[x+11,y-33],[x+1,y-30],[x-9,y-33]],'#e2b180');
+  rect(x-1,y-49,2,14,'#553f3d');
+  rect(x-2,y-50,4,3,Math.sin(visualTime*6)>0?'#ffe49a':'#d67e59');
+}
+function cloudArt(c,foreground=false) {
+  const x=sx(c.x), y=sy(c.y);
+  const w=c.w*SCALE_X, h=c.h*SCALE_Y;
+  if (x+w/2<0||x-w/2>W) return;
+  const top=[[x-w*.53,y+3],[x-w*.42,y+3],[x-w*.42,y-h*.19],[x-w*.29,y-h*.19],[x-w*.29,y-h*.37],[x-w*.09,y-h*.37],[x-w*.09,y-h*.56],[x+w*.09,y-h*.56],[x+w*.09,y-h*.47],[x+w*.27,y-h*.47],[x+w*.27,y-h*.3],[x+w*.42,y-h*.3],[x+w*.42,y-h*.08],[x+w*.51,y-h*.08]];
+  if (foreground) g.globalAlpha=.28;
+  poly([...top,[x+w*.51,y+h*.22],[x+w*.43,y+h*.22],[x+w*.43,y+h*.38],[x+w*.24,y+h*.38],[x+w*.24,y+h*.49],[x-w*.22,y+h*.49],[x-w*.22,y+h*.38],[x-w*.43,y+h*.38],[x-w*.43,y+h*.24],[x-w*.53,y+h*.24]],'#a2aa99');
+  rect(x-w*.33,y-h*.08,w*.61,Math.round(h*.23),'#d7c4a1');
+  rect(x-w*.19,y-h*.25,w*.48,Math.round(h*.2),'#e6cfaa');
+  rect(x-w*.065,y-h*.47,w*.14,Math.round(h*.13),'#f2d6a8');
+  for(let i=0;i<14;i++) {
+    rect(x+(hash(i+c.x)-.5)*w*.77,y+hash(i+c.y)*h*.28,5+hash(i)*18,1,'#f4d7ab77');
+  }
+  g.globalAlpha=1;
+}
+function planeArt(x,y,pitch,dir,prop) {
+  g.save();
+  g.translate(Math.round(x),Math.round(y));
+  g.scale(dir,1);
+  g.rotate(-pitch);
+  rect(-23,4,3,4,'#202826');
+  rect(3,4,4,6,'#202826');
+  rect(3,8,3,1,'#a5a585');
+  poly([[-26,-1],[-24,-9],[-19,-9],[-16,-3],[-5,-3],[-1,-7],[8,-7],[12,-3],[20,-2],[24,0],[23,4],[15,6],[-9,5],[-23,2]],'#292c31');
+  poly([[-24,-1],[-22,-8],[-20,-8],[-17,-2],[-3,-2],[0,-5],[9,-5],[12,-2],[21,-1],[22,2],[17,4],[-10,3]],'#df9d61');
+  rect(0,-6,8,4,'#394c51');
+  rect(2,-6,4,1,'#9db4aa');
+  rect(12,-1,8,2,'#f5cb87');
+  poly([[-10,0],[11,0],[8,3],[-3,4],[-13,2]],'#b5684c');
+  rect(-17,-1,4,3,'#efd292');
+  rect(23,-1,3,3,'#533f3d');
+  rect(26,prop?-7:-3,1,prop?15:8,'#e5d6a4');
+  g.restore();
+}
+function label(text,x,y,color='#f3e4b7') {
+  g.font='bold 10px monospace'; g.fillStyle=color; g.fillText(text,x,y);
+}
+function meter(x,y,w,value,color) {
+  rect(x,y,w,5,'#435650');
+  if (value>0) rect(x,y,Math.max(1,Math.floor(w*value)),5,color);
+}
+function instruments() {
+  const p=plane;
+  rect(0,0,W,31,'#142528');
+  rect(0,30,W,1,'#8f9870');
+  label('SPD '+Math.round(p.speed)+' KN',10,13,p.speed<65&&!p.grounded?'#ff9980':undefined);
+  label('ALT '+Math.max(0,Math.round(p.y))+' FT',94,13);
+  label('PWR',10,25,'#b2bd99');
+  meter(35,20,46,p.throttle,'#dbb877');
+  label('V/S '+(p.vy>0?'+':'')+Math.round(p.vy),94,25,'#b2bd99');
+  const mapX=204,mapW=214,mapY=17;
+  const routeX=x=>mapX+clamp((x+140)/6340,0,1)*mapW;
+  rect(mapX,mapY,mapW,1,'#7a886f');
+  rect(routeX(runway.start),mapY-2,routeX(runway.end)-routeX(runway.start),5,'#bcd291');
+  rect(routeX(target)-2,mapY-2,5,5,'#e0a771');
+  rect(routeX(p.x)-1,mapY-7,3,14,'#fff0c5');
+  label('FILM '+(p.photo?'OK':p.exposure>0?'EXPOSING':'EMPTY'),440,13,p.photo?'#c9df96':undefined);
+  if (p.exposure>0&&!p.photo) meter(440,20,86,p.exposure/.76,'#c9df96');
+  label(p.cover?'COVER':'LOOKOUT',542,13,p.cover?'#c9df96':undefined);
+  meter(542,20,87,p.sight,p.sight>.68?'#ff8c74':'#f3bd75');
+  if (!p.photo && !p.cover && Math.abs(p.x-target)<390) {
+    const x=sx(target), y=sy(91);
+    const ready=p.y>=64 && p.y<=153 && Math.abs(p.pitch)<.23 && Math.abs(p.vy)<32 && !p.turn && !p.grounded && Math.abs(p.x-target)<335;
+    const color=ready?'#ffda8b':'#e6e4bb';
+    for(const dx of [-1,1]) for(const dy of [-1,1]) {
+      rect(x+dx*23-(dx>0?7:0),y+dy*15,8,1,color);
+      rect(x+dx*23,y+dy*15-(dy>0?5:0),1,6,color);
+    }
+    label(ready?'HOLD PHOTO':'FRAME TARGET',x-32,y-20,color);
+  }
+}
+function draw() {
+  const attract=mode==='brief';
+  if (attract) cam=3480;
+  sky();
+  for (const cloud of clouds) cloudArt(cloud);
+  terrainArt();
+  stationArt();
+  if (attract) {
+    planeArt(477,103+Math.sin(visualTime*1.55)*4,.09,1,Math.floor(visualTime*22)%2);
+  } else {
+    g.save();
+    if (plane.cover) g.globalAlpha=.68;
+    planeArt(sx(plane.x),sy(plane.y)-9,plane.pitch,plane.dir,Math.floor(visualTime*(8+plane.throttle*30))%2);
+    g.restore();
+    if (plane.cover) for (const cloud of clouds) cloudArt(cloud,true);
+    instruments();
+  }
+}
+let previous=0, accumulator=0;
+function frame(timestamp) {
+  const dt=previous?Math.min(.05,(timestamp-previous)/1000):0;
+  previous=timestamp;
+  if (mode==='flight'||mode==='brief') visualTime+=dt;
+  if (mode==='flight') {
+    accumulator+=dt;
+    while (accumulator>=1/120 && mode==='flight') {
+      step(1/120);
+      accumulator-=1/120;
+    }
+    updateStatus();
+  } else accumulator=0;
+  if (audioContext) {
+    engine.frequency.setTargetAtTime(36+plane.throttle*57+plane.speed*.09,audioContext.currentTime,.075);
+    engineVolume.gain.setTargetAtTime(sound&&mode==='flight'?plane.throttle*.042+.006:0,audioContext.currentTime,.075);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
