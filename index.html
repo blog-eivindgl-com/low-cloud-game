@@ -83,8 +83,8 @@ const originalTerrain = [[-400,12],[60,12],[180,0],[1120,0],[1280,8],[1460,27],[
 function coast(end, profile) {
   return [[-400,12],[60,12],[180,0],[end,0],...profile,[5900,32],[6400,23]];
 }
-function bank(x, y, w, h) {
-  return {x,y,w,h};
+function bank(x, y, w, h, drift=0) {
+  return {x,y,w,h,drift};
 }
 function station(x, overrides={}) {
   return {x,min:64,max:153,range:335,hold:.76,watchRange:730,watchScale:1,...overrides};
@@ -117,7 +117,7 @@ const sorties = [
   },
   {
     name:'Lantern Point',
-    briefing:'The lantern sweeps over the station. Follow the low cloud bank and take the photo while the beam passes.',
+    briefing:'The lantern sweeps over the station. Follow the low cloud bank and take the photo after the beam passes.',
     route:'Follow the 115 ft cloud bank. The lantern raises the alert inside its sweep.',
     tint:'#41447b51',
     terrain:coast(1120,[[1280,12],[1510,36],[1910,45],[2200,8],[2400,-24],[2970,-24],[3130,14],[3480,35],[3840,12],[4200,30],[4570,30],[4810,8],[5020,-24],[5490,-24],[5700,44]]),
@@ -143,6 +143,64 @@ const sorties = [
     terrain:coast(865,[[1000,2],[1160,10],[1350,24],[1540,43],[1770,71],[2020,93],[2250,88],[2460,31],[2670,-24],[2960,-24],[3170,15],[3700,25],[4290,31],[4550,31],[4800,-24],[5200,-24],[5470,38]]),
     clouds:[bank(3010,148,390,55),bank(3890,119,365,56),bank(4980,170,290,45)],
     targets:[station(4350,{min:71,max:135,range:295,watchScale:1})]
+  },
+  {
+    name:'Split Signal',
+    briefing:'Photograph both relay stations. Watch the film counter and fly back only after it reads 2/2.',
+    route:'Stay near 112 ft. Keep going east until both map markers turn green.',
+    tint:'#747fac3a',
+    terrain:coast(1120,[[1330,13],[1600,51],[1960,51],[2150,8],[2330,-24],[2720,-24],[2910,27],[3580,27],[3780,-24],[4340,-24],[4530,24],[5160,24],[5540,41]]),
+    clouds:[bank(2900,114,295,56),bank(3860,112,335,65),bank(4430,114,275,56),bank(5370,196,330,57)],
+    targets:[
+      station(3440,{min:77,max:134,range:278,watchRange:520,watchScale:.87}),
+      station(4890,{min:78,max:132,range:275,watchRange:535,watchScale:.91})
+    ]
+  },
+  {
+    name:'Fog Channel',
+    briefing:'The low banks drift across the channel. Follow the moving cover, then let it slide past to open a photo window.',
+    route:'Fly around 115 ft. Cloud cover moves, so watch the horizon ahead.',
+    tint:'#a2cad051',
+    terrain:coast(1120,[[1270,4],[1460,19],[1650,32],[1820,18],[2060,-24],[3240,-24],[3450,4],[3770,20],[4240,28],[4480,28],[4700,4],[4870,-24],[5430,-24],[5620,31]]),
+    clouds:[bank(2110,162,455,59,220),bank(3280,115,425,64,190),bank(3810,120,340,67,195),bank(4830,146,320,55,170)],
+    targets:[station(4370,{min:82,max:141,range:290,watchScale:.96})]
+  },
+  {
+    name:'Mast Country',
+    briefing:'Climb above the marked radio mast before dropping into the photo lane. The blinking lights mark the mast tops.',
+    route:'Clear the western mast at 184 ft. Watch for the eastern mast across the photo lane.',
+    returnRoute:'Climb above 184 ft before crossing the western mast again.',
+    tint:'#6d729551', chalk:true,
+    terrain:coast(1120,[[1290,14],[1590,46],[1940,49],[2250,15],[2590,30],[3140,30],[3500,13],[4120,26],[4560,26],[4870,33],[5320,59],[5570,34]]),
+    clouds:[bank(2330,186,280,54),bank(3440,119,330,65),bank(3730,119,270,52),bank(4940,190,285,58)],
+    masts:[{x:2800,height:136},{x:4640,height:151}],
+    targets:[station(4210,{min:78,max:127,range:267,watchScale:1})]
+  },
+  {
+    name:'Last Light',
+    briefing:'Fly level through the 92–115 ft photo band. Watch the sweep, then ride out the gusts before the short-strip landing.',
+    route:'Settle near 105 ft once clear of the gusts. Time the exposed run between sweeps.',
+    returnRoute:'Start down early. Gusts reach the eastern approach to the short strip.',
+    tint:'#7a46644f', runwayEnd:915,
+    terrain:coast(915,[[1010,5],[1210,10],[1430,21],[1660,43],[1870,59],[2140,49],[2370,11],[2520,-24],[3220,-24],[3460,18],[3820,26],[4600,26],[4890,-24],[5330,-24],[5570,42]]),
+    clouds:[bank(2710,173,310,57),bank(3520,112,315,56),bank(3920,107,405,58),bank(5010,180,325,64)],
+    gusts:[{start:1140,end:1810,power:29},{start:3000,end:3630,power:29}],
+    targets:[station(4410,{min:92,max:115,range:260,hold:.85,watchScale:.84,beam:true})]
+  },
+  {
+    name:'Stormglass',
+    briefing:'Bring back two photos. Cross the marked masts above 190 ft, use the drifting fog, and keep the final approach low and slow.',
+    route:'Clear the first mast above 190 ft, then descend into the drifting banks for the first frame.',
+    returnRoute:'Clear both masts on the way back. Begin descending early for the short strip.',
+    tint:'#36477460', runwayEnd:900,
+    terrain:coast(900,[[1000,3],[1200,13],[1420,28],[1690,41],[1960,37],[2180,11],[2460,29],[2780,29],[3070,19],[3720,19],[3980,29],[4370,29],[4680,23],[5220,23],[5480,-24],[5690,-24]]),
+    clouds:[bank(2350,155,320,68,110),bank(3190,114,290,60,115),bank(4010,160,365,67,135),bank(4670,112,310,58,145),bank(5600,180,300,62,160)],
+    gusts:[{start:1550,end:2240,power:29},{start:4190,end:4630,power:26}],
+    masts:[{x:2670,height:141},{x:4200,height:146}],
+    targets:[
+      station(3650,{min:82,max:124,range:257,hold:.82,watchRange:510,watchScale:.85}),
+      station(5120,{min:87,max:128,range:255,hold:.85,watchRange:545,watchScale:.93})
+    ]
   }
 ];
 
@@ -177,6 +235,7 @@ try {
 }
 const onRunway = x => x >= runway.start && x <= runway.end;
 const sortieNumber = index => String(index+1).padStart(2,'0');
+const mastTop = mast => altitude(mast.x)+mast.height;
 function syncMenu() {
   for (const [index,option] of Array.from($('sortie').options).entries()) {
     option.textContent=sortieNumber(index)+' · '+sorties[index].name+(completed.has(index)?' ✓':'');
@@ -217,6 +276,13 @@ function windAt(x,time) {
   if (!zone) return 0;
   const progress=(x-zone.start)/(zone.end-zone.start);
   return Math.sin(progress*Math.PI)*Math.sin(time*2+x*.013)*zone.power;
+}
+function cloudX(cloud,time) {
+  return cloud.x+(cloud.drift??0)*Math.sin(time*.63+cloud.x*.006);
+}
+function insideCloud(p,cloud) {
+  return Math.abs(p.x-cloudX(cloud,p.seconds))<cloud.w*.45 &&
+    Math.abs(p.y-cloud.y)<cloud.h*.42;
 }
 function beamX(site,time) {
   return site.x+Math.sin(time*1.25+site.x*.004)*520;
@@ -309,8 +375,8 @@ function finish(win, title, brief) {
   mode=win?'win':'loss';
   held.clear();
   const time=Math.round(plane.seconds);
+  const campaignComplete=win&&!completed.has(sortieIndex)&&completed.size===sorties.length-1;
   if (win) recordCompletion();
-  const campaignComplete=win&&completed.size===sorties.length;
   const endTitle=campaignComplete?'CAMPAIGN COMPLETE':title;
   const nextButton=win&&sortieIndex<sorties.length-1?'Next briefing':'Fly again';
   overlay(win?'Film recovered / '+Math.floor(time/60)+':'+String(time%60).padStart(2,'0'):'Sortie failed',endTitle,brief,nextButton);
@@ -452,9 +518,13 @@ function step(dt) {
         return;
       }
     }
+    if (!p.grounded&&sortie.masts?.some(mast=>Math.abs(p.x-mast.x)<22&&p.y<=mastTop(mast))) {
+      finish(false,'MAST STRIKE','The aircraft struck a radio mast. Give the blinking top more clearance.');
+      return;
+    }
     if (p.y>floor+45) p.bounced=false;
   }
-  p.cover=sortie.clouds.some(c=>Math.abs(p.x-c.x)<c.w*.45 && Math.abs(p.y-c.y)<c.h*.42);
+  p.cover=sortie.clouds.some(cloud=>insideCloud(p,cloud));
   let watch=0;
   if (!p.cover&&!p.grounded) for (const site of sortie.targets) {
     const distance=Math.abs(p.x-site.x);
@@ -491,11 +561,16 @@ function updateStatus() {
   $('sortie').disabled=mode==='flight'||mode==='pause';
   const target=targetAhead()?.site;
   const distance=target?Math.abs(p.x-target.x):Infinity;
+  const mast=sortie.masts?.find(obstacle=>{
+    const ahead=(obstacle.x-p.x)*p.dir;
+    return ahead>=0&&ahead<=400;
+  });
   let phase, message;
   if (mode==='brief') [phase,message]=['BRIEFING',sortie.route];
   else if (mode==='pause') [phase,message]=['PAUSED','Press P or resume the sortie.'];
   else if (mode==='win') [phase,message]=['COMPLETE','Aircraft and film safely returned.'];
   else if (mode==='loss') [phase,message]=['SORTIE LOST','Fly again to retry the mission.'];
+  else if (mast&&p.y<mastTop(mast)+20&&p.speed>=65) [phase,message]=['MAST AHEAD','Climb above '+(Math.ceil(mastTop(mast)/5)*5)+' ft to clear the mast.'];
   else if (p.noticeTime>0) [phase,message]=[p.photo?'RETURN':'IN FLIGHT',p.notice];
   else if (p.grounded && !p.departed) [phase,message]=['TAKEOFF','Hold W for power. Pull up at 91 kn.'];
   else if (p.grounded) [phase,message]=[p.photo?'LANDING':'ON THE STRIP',p.photo?'Hold S until the plane stops.':'Film incomplete. Take off and head to the remaining station.'];
@@ -652,8 +727,19 @@ function hazardArt() {
     label('GUSTS',center-15,54,'#f5e8a4');
   }
 }
+function mastArt(mast) {
+  const x=sx(mast.x), bottom=sy(altitude(mast.x)), top=sy(mastTop(mast));
+  if (x<-20||x>W+20) return;
+  poly([[x-11,bottom],[x-2,top],[x+2,top],[x+11,bottom]],'#2b3435');
+  rect(x-1,top,2,bottom-top,'#ccae89');
+  for (let y=top+11;y<bottom;y+=12) {
+    const half=2+Math.round((y-top)/(bottom-top)*7);
+    rect(x-half,y,half*2,2,'#958166');
+  }
+  rect(x-4,top-2,8,4,Math.sin(visualTime*6)>0?'#ffe09c':'#d77860');
+}
 function cloudArt(c,foreground=false) {
-  const x=sx(c.x), y=sy(c.y);
+  const x=sx(cloudX(c,mode==='brief'?visualTime:plane.seconds)), y=sy(c.y);
   const w=c.w*SCALE_X, h=c.h*SCALE_Y;
   if (x+w/2<0||x-w/2>W) return;
   const top=[[x-w*.53,y+3],[x-w*.42,y+3],[x-w*.42,y-h*.19],[x-w*.29,y-h*.19],[x-w*.29,y-h*.37],[x-w*.09,y-h*.37],[x-w*.09,y-h*.56],[x+w*.09,y-h*.56],[x+w*.09,y-h*.47],[x+w*.27,y-h*.47],[x+w*.27,y-h*.3],[x+w*.42,y-h*.3],[x+w*.42,y-h*.08],[x+w*.51,y-h*.08]];
@@ -708,6 +794,7 @@ function instruments() {
   rect(mapX,mapY,mapW,1,'#7a886f');
   rect(routeX(runway.start),mapY-2,routeX(runway.end)-routeX(runway.start),5,'#bcd291');
   for (const zone of sortie.gusts??[]) rect(routeX(zone.start),mapY+4,routeX(zone.end)-routeX(zone.start),2,'#e2da9a');
+  for (const mast of sortie.masts??[]) rect(routeX(mast.x)-1,mapY-5,3,10,'#ff987a');
   for (const [index,site] of sortie.targets.entries()) {
     rect(routeX(site.x)-2,mapY-2,5,5,p.frames[index].captured?'#bcd291':'#e0a771');
   }
@@ -738,6 +825,7 @@ function draw() {
   for (const cloud of sortie.clouds) cloudArt(cloud);
   terrainArt();
   hazardArt();
+  for (const mast of sortie.masts??[]) mastArt(mast);
   for (const site of sortie.targets) stationArt(site);
   if (attract) {
     planeArt(477,103+Math.sin(visualTime*1.55)*4,.09,1,Math.floor(visualTime*22)%2);
@@ -771,7 +859,7 @@ function frame(timestamp) {
   requestAnimationFrame(frame);
 }
 initMenu();
-selectSortie(0);
+selectSortie(Math.max(0,sorties.findIndex((_,index)=>!completed.has(index))));
 requestAnimationFrame(frame);
 </script>
 </body>
