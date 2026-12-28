@@ -77,7 +77,12 @@ const routes = [
   {cruise:114, outbound:[[2900,160]], inbound:[[3200,163]]},
   {cruise:115, fast:true},
   {cruise:130},
-  {cruise:119, outbound:[[2650,139]], inbound:[[2550,136]], short:true}
+  {cruise:119, outbound:[[2650,139]], inbound:[[2550,136]], short:true},
+  {cruise:113, fast:true},
+  {cruise:115, fast:true},
+  {cruise:108, outbound:[[3020,197]], inbound:[[3640,194]]},
+  {cruise:105, fast:true, short:true},
+  {cruise:110, outbound:[[3000,207],[3840,108],[4270,210]], inbound:[[5800,208]], short:true}
 ];
 
 function select(index) {
@@ -112,8 +117,8 @@ function fly(run, index, options={}) {
     peakAlert = Math.max(peakAlert,p.sight);
     if (!p.departed) input(1,.48,false,p);
     else if (p.grounded) input(0,0,false,p);
-    else if (!p.photo) {
-      const height=route.outbound?.find(([x])=>p.x<x)?.[1]??route.cruise;
+    else if (!p.photo&&!(options.oneFrame&&p.frames.some(frame=>frame.captured))) {
+      const height=options.unsafe?route.cruise:route.outbound?.find(([x])=>p.x<x)?.[1]??route.cruise;
       const throttle=p.x<2950?.7:(route.fast?.88:.59);
       cruise(throttle,height,options.photo!==false,p);
     } else if (p.dir===1&&!turnSent) {
@@ -128,6 +133,7 @@ function fly(run, index, options={}) {
       cruise(throttle,height,false,p);
     }
     run('step('+dt+')');
+    if (options.oneFrame&&p.departed&&p.grounded&&p.speed<6) break;
   }
   const final=run('plane');
   return {result:run('mode'),title:elements.get('title').textContent,observedCloud,peakAlert,final,timeline};
@@ -145,6 +151,7 @@ for (let index=0; index<routes.length; index++) {
   assert.ok(flight.final.frames.every(frame=>frame.captured));
   assert.ok(flight.final.grounded&&flight.final.speed<6);
   assert.equal(elements.get('progress').textContent,(index+1)+' / '+routes.length+' complete');
+  run('draw()');
   if (index+1<routes.length) {
     elements.get('action').dispatch('click');
     assert.equal(run('mode'),'brief');
@@ -169,6 +176,18 @@ for (let tick=0; tick<2000&&run('mode==="flight"'); tick++) {
 assert.equal(elements.get('title').textContent,'OVERRUN');
 const missed=fly(run,0,{photo:false});
 assert.equal(missed.title,'SPOTTED');
+const mastStrike=fly(run,8,{unsafe:true});
+assert.equal(mastStrike.title,'MAST STRIKE');
+const partialFilm=fly(run,6,{oneFrame:true});
+assert.equal(partialFilm.result,'flight','Landing with one image of two should keep the sortie active');
+assert.equal(partialFilm.final.frames.filter(frame=>frame.captured).length,1);
+assert.ok(partialFilm.final.grounded&&partialFilm.final.speed<6);
+key('keydown','KeyP');
+assert.equal(run('mode'),'pause');
+run=createGame();
+select(7);
+const bankMovement=run('cloudX(sortie.clouds[0],0)-cloudX(sortie.clouds[0],2)');
+assert.ok(Math.abs(bankMovement)>10,'Fog Channel banks should move visibly in flight');
 run('draw()');
-console.log('Campaign advancement, storage reload, pause, overrun, and lookout checked.');
+console.log('Campaign advancement, storage reload, pause, overrun, lookout, mast strike, partial film, and cloud movement checked.');
 
