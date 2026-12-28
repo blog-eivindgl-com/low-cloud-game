@@ -20,6 +20,13 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 .screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#070c0f21 0 1px,transparent 1px 4px);z-index:3}
 .overlay{position:absolute;inset:0;display:flex;align-items:center;padding:4.8%;background:linear-gradient(90deg,#112126f5 0%,#112126dc 30%,#11212677 53%,transparent 81%);z-index:2}
 .overlay[hidden]{display:none}
+.sortie-menu{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:10px;color:var(--quiet);font-size:.88rem}
+.sortie-menu select{max-width:100%;font:inherit;color:var(--paper);background:#213438;border:1px solid #5b695a;padding:.42em .65em}
+.sortie-menu select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.sortie-menu select:disabled{opacity:.65}
+#progress{margin-left:auto}
+.replay{margin-left:10px;font-size:clamp(.74rem,1.5vw,1rem)}
+@media(max-width:360px){#progress{margin-left:0}}
 .brief{max-width:460px;width:66%}.eyebrow{font-size:clamp(.65rem,1.25vw,.82rem);letter-spacing:.18em;color:var(--gold);text-transform:uppercase;margin:0 0 .7em}
 h1{font-size:clamp(1.8rem,6.7vw,5.7rem);line-height:.94;letter-spacing:-.095em;margin:0 0 .22em;color:#ffe4a6;text-shadow:4px 4px #825341;font-weight:900}
 .brief p:not(.eyebrow){font-size:clamp(.72rem,1.6vw,1rem);line-height:1.45;margin:.65em 0 1.15em;color:#f7edd1;max-width:36ch}
@@ -38,6 +45,7 @@ kbd{font:inherit;color:var(--paper);padding:3px 6px;border:1px solid #516053;bac
 <body>
 <main aria-label="Low Cloud reconnaissance game">
 <header><span class="brand"><i aria-hidden="true"></i><strong>COASTAL AIR SERVICE</strong></span><span class="header-actions"><button id="pause" type="button" hidden>Pause</button><button id="sound" type="button" aria-pressed="false">Sound off</button></span></header>
+<div class="sortie-menu"><label for="sortie">Sortie</label><select id="sortie"></select><span id="progress" aria-live="polite"></span></div>
 <div class="screen">
 <canvas id="view" width="640" height="320" aria-label="Side view of the coast, reconnaissance aircraft and runway"></canvas>
 <div class="overlay" id="overlay">
@@ -45,7 +53,7 @@ kbd{font:inherit;color:var(--paper);padding:3px 6px;border:1px solid #516053;bac
 <p class="eyebrow" id="eyebrow">Sortie 01 / Sundown Coast</p>
 <h1 id="title">LOW CLOUD</h1>
 <p id="briefing">Photograph the coastal signal station without being spotted. Bring the film back to the grass strip.</p>
-<button class="primary" id="action" type="button">Start sortie</button><span class="launch-key">ENTER</span>
+<button class="primary" id="action" type="button">Start sortie</button><button id="replay" class="replay" type="button" hidden>Replay</button><span class="launch-key">ENTER</span>
 </section>
 </div>
 </div>
@@ -64,15 +72,80 @@ const canvas = $('view');
 const g = canvas.getContext('2d');
 const held = new Set();
 const W = 640, H = 320, GROUND = 256, SCALE_X = .58, SCALE_Y = .75;
-const runway = { start: 180, end: 1120 };
-const target = 4180;
-const clouds = [
+const originalClouds = [
   {x: 1290, y: 205, w: 240, h: 50}, {x: 2140, y: 244, w: 290, h: 49},
   {x: 3040, y: 150, w: 360, h: 68}, {x: 3490, y: 153, w: 375, h: 65},
   {x: 4390, y: 230, w: 318, h: 58}, {x: 4790, y: 147, w: 255, h: 54},
   {x: 5430, y: 215, w: 310, h: 59}
 ];
-const terrain = [[-400,12],[60,12],[180,0],[1120,0],[1280,8],[1460,27],[1670,48],[1775,34],[1890,48],[2060,20],[2200,-24],[2800,-24],[2980,12],[3250,37],[3460,27],[3650,10],[3920,18],[4060,33],[4315,33],[4430,-24],[4850,-24],[5000,21],[5270,60],[5520,37],[5750,54],[6100,22],[6400,22]];
+const originalTerrain = [[-400,12],[60,12],[180,0],[1120,0],[1280,8],[1460,27],[1670,48],[1775,34],[1890,48],[2060,20],[2200,-24],[2800,-24],[2980,12],[3250,37],[3460,27],[3650,10],[3920,18],[4060,33],[4315,33],[4430,-24],[4850,-24],[5000,21],[5270,60],[5520,37],[5750,54],[6100,22],[6400,22]];
+
+function coast(end, profile) {
+  return [[-400,12],[60,12],[180,0],[end,0],...profile,[5900,32],[6400,23]];
+}
+function bank(x, y, w, h) {
+  return {x,y,w,h};
+}
+function station(x, overrides={}) {
+  return {x,min:64,max:153,range:335,hold:.76,watchRange:730,watchScale:1,...overrides};
+}
+const sorties = [
+  {
+    name:'Sundown Coast',
+    briefing:'Photograph the coastal signal station without being spotted. Bring the film back to the grass strip.',
+    route:'Head east. Aim for about 110 ft before the last cloud bank.',
+    terrain:originalTerrain, clouds:originalClouds, targets:[station(4180)]
+  },
+  {
+    name:'Saltwater Reach',
+    briefing:'Cross the wide inlet. Follow the low banks at about 105 ft and photograph the station as you leave cover.',
+    route:'Follow the inlet east at about 105 ft. Stay above the waves.',
+    tint:'#61959b25',
+    terrain:coast(1120,[[1280,6],[1470,26],[1750,12],[1890,-24],[3240,-24],[3390,9],[3560,17],[4010,29],[4450,29],[4610,-24],[5200,-24],[5460,40]]),
+    clouds:[bank(2010,180,430,50),bank(3010,110,400,68),bank(3550,112,445,60),bank(4960,165,290,52)],
+    targets:[station(4190,{min:68,max:139,range:310,watchScale:.92})]
+  },
+  {
+    name:'Chalk Narrows',
+    briefing:'Climb above the 122 ft chalk bluff. Descend to 70–128 ft for the photo and climb before you cross the bluff again.',
+    route:'Clear the chalk bluff at 150 ft, then descend into the low banks.',
+    returnRoute:'Climb above 145 ft before recrossing the chalk bluff.',
+    tint:'#dbc69d22', chalk:true,
+    terrain:coast(1120,[[1230,14],[1480,59],[1770,89],[2020,122],[2190,108],[2340,58],[2530,19],[2740,-24],[3010,-24],[3220,20],[3890,20],[4320,38],[4740,38],[4850,19],[5120,56]]),
+    clouds:[bank(2670,175,230,42),bank(3390,110,285,54),bank(3830,106,380,58),bank(5300,161,330,48)],
+    targets:[station(4430,{min:70,max:128,range:310,watchScale:.93})]
+  },
+  {
+    name:'Lantern Point',
+    briefing:'The lantern sweeps over the station. Follow the low cloud bank and take the photo while the beam passes.',
+    route:'Follow the 115 ft cloud bank. The lantern raises the alert inside its sweep.',
+    tint:'#41447b51',
+    terrain:coast(1120,[[1280,12],[1510,36],[1910,45],[2200,8],[2400,-24],[2970,-24],[3130,14],[3480,35],[3840,12],[4200,30],[4570,30],[4810,8],[5020,-24],[5490,-24],[5700,44]]),
+    clouds:[bank(1860,155,370,50),bank(3220,114,340,63),bank(3690,117,350,57),bank(4620,202,340,55)],
+    targets:[station(4290,{min:75,max:135,range:295,watchScale:.84,beam:true})]
+  },
+  {
+    name:'Crosswind Bay',
+    briefing:'Streaks mark the gusts. Hold about 130 ft through the bay and let the aircraft settle before exposing the film.',
+    route:'Watch the wind streaks. Correct altitude before reaching the station.',
+    tint:'#3b7a7029',
+    terrain:coast(1120,[[1280,8],[1570,27],[1910,30],[2180,10],[2320,-24],[3290,-24],[3510,24],[3780,27],[4130,20],[4580,20],[4770,-24],[5330,-24],[5600,42]]),
+    clouds:[bank(1900,160,335,55),bank(3460,133,330,54),bank(3820,128,260,55),bank(4950,160,320,52)],
+    gusts:[{start:1880,end:2910,power:33},{start:3210,end:3800,power:26}],
+    targets:[station(4330,{min:84,max:143,range:305,watchScale:.94})]
+  },
+  {
+    name:'Shortgrass Head',
+    briefing:'Clear the headland at 120 ft. On your return, start easing down over the low ridge and brake as soon as the wheels touch.',
+    route:'Climb above 120 ft before the headland, then descend toward the station.',
+    returnRoute:'Clear the headland, then descend early for the short strip.',
+    tint:'#ad73532b', runwayEnd:865,
+    terrain:coast(865,[[1000,2],[1160,10],[1350,24],[1540,43],[1770,71],[2020,93],[2250,88],[2460,31],[2670,-24],[2960,-24],[3170,15],[3700,25],[4290,31],[4550,31],[4800,-24],[5200,-24],[5470,38]]),
+    clouds:[bank(3010,148,390,55),bank(3890,119,365,56),bank(4980,170,290,45)],
+    targets:[station(4350,{min:71,max:135,range:295,watchScale:1})]
+  }
+];
+
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 const moveToward = (value, goal, step) => value + clamp(goal - value, -step, step);
 function hash(n) {
@@ -80,6 +153,7 @@ function hash(n) {
   return v - Math.floor(v);
 }
 function altitude(x) {
+  const {terrain}=sortie;
   for (let i=1; i<terrain.length; i++) {
     const [right, high] = terrain[i];
     if (x <= right) {
@@ -89,10 +163,82 @@ function altitude(x) {
   }
   return terrain[terrain.length-1][1];
 }
+const runway = {start:180,end:1120};
+let sortieIndex=0;
+let sortie=sorties[sortieIndex];
+const completed=new Set();
+try {
+  const saved=JSON.parse(window.localStorage.getItem('low-cloud-sorties')||'[]');
+  if (Array.isArray(saved)) for (const id of saved) {
+    if (Number.isInteger(id)&&id>=0&&id<sorties.length) completed.add(id);
+  }
+} catch {
+  // Some browsers restrict storage when opened directly from disk.
+}
 const onRunway = x => x >= runway.start && x <= runway.end;
+const sortieNumber = index => String(index+1).padStart(2,'0');
+function syncMenu() {
+  for (const [index,option] of Array.from($('sortie').options).entries()) {
+    option.textContent=sortieNumber(index)+' · '+sorties[index].name+(completed.has(index)?' ✓':'');
+  }
+  $('sortie').value=String(sortieIndex);
+  $('progress').textContent=completed.size+' / '+sorties.length+' complete';
+}
+function initMenu() {
+  for (const index of sorties.keys()) {
+    const option=document.createElement('option');
+    option.value=String(index);
+    $('sortie').append(option);
+  }
+  syncMenu();
+}
+function selectSortie(index) {
+  sortieIndex=index;
+  sortie=sorties[index];
+  runway.end=sortie.runwayEnd??1120;
+  plane=newFlight();
+  mode='brief';
+  cam=sortie.targets[0].x-700;
+  syncMenu();
+  overlay('Sortie '+sortieNumber(index)+' / '+sortie.name,'LOW CLOUD',sortie.briefing,'Start sortie');
+  updateStatus();
+}
+function recordCompletion() {
+  completed.add(sortieIndex);
+  syncMenu();
+  try {
+    window.localStorage.setItem('low-cloud-sorties',JSON.stringify([...completed]));
+  } catch {
+    // Campaign progress remains available for the current session.
+  }
+}
+function windAt(x,time) {
+  const zone=sortie.gusts?.find(gust=>x>gust.start&&x<gust.end);
+  if (!zone) return 0;
+  const progress=(x-zone.start)/(zone.end-zone.start);
+  return Math.sin(progress*Math.PI)*Math.sin(time*2+x*.013)*zone.power;
+}
+function beamX(site,time) {
+  return site.x+Math.sin(time*1.25+site.x*.004)*520;
+}
+const BEAM_HALF_WIDTH=140;
+function targetAhead() {
+  return sortie.targets.reduce((closest,site,index)=>{
+    if (plane.frames[index].captured) return closest;
+    if (closest===null||Math.abs(plane.x-site.x)<Math.abs(plane.x-closest.site.x)) {
+      return {site,index};
+    }
+    return closest;
+  },null);
+}
+function canExpose(p,site) {
+  return Math.abs(p.x-site.x)<site.range && p.y>=site.min && p.y<=site.max &&
+    Math.abs(p.pitch)<.23 && Math.abs(p.vy)<32 && !p.cover && !p.turn && !p.grounded;
+}
 function newFlight() {
   return { x:300, y:0, speed:0, throttle:0, pitch:0, vy:0, dir:1, turn:0,
-    grounded:true, departed:false, cover:false, sight:0, exposure:0, photo:false,
+    grounded:true, departed:false, cover:false, sight:0, photo:false,
+    frames:sortie.targets.map(()=>({exposure:0,captured:false})),
     bounced:false, seconds:0, notice:'', noticeTime:0 };
 }
 let plane = newFlight();
@@ -138,6 +284,7 @@ function overlay(eyebrow,title,brief,button) {
   $('title').textContent=title;
   $('briefing').textContent=brief;
   $('action').textContent=button;
+  $('replay').hidden=mode!=='win'||sortieIndex===sorties.length-1;
   $('overlay').hidden=false;
 }
 function start() {
@@ -162,12 +309,17 @@ function finish(win, title, brief) {
   mode=win?'win':'loss';
   held.clear();
   const time=Math.round(plane.seconds);
-  overlay(win?'Film recovered / '+Math.floor(time/60)+':'+String(time%60).padStart(2,'0'):'Sortie failed',title,brief,'Fly again');
+  if (win) recordCompletion();
+  const campaignComplete=win&&completed.size===sorties.length;
+  const endTitle=campaignComplete?'CAMPAIGN COMPLETE':title;
+  const nextButton=win&&sortieIndex<sorties.length-1?'Next briefing':'Fly again';
+  overlay(win?'Film recovered / '+Math.floor(time/60)+':'+String(time%60).padStart(2,'0'):'Sortie failed',endTitle,brief,nextButton);
   tone(win?330:110,win?660:48,.45);
   updateStatus();
 }
 function action() {
   if (mode==='pause') pause();
+  else if (mode==='win'&&sortieIndex<sorties.length-1) selectSortie(sortieIndex+1);
   else if (mode!=='flight') start();
 }
 function turn() {
@@ -180,7 +332,7 @@ function turn() {
 }
 const gameKeys = new Set(['ArrowUp','ArrowDown','KeyW','KeyS','KeyX','Space','KeyP','Escape']);
 window.addEventListener('keydown',event=>{
-  if (event.code==='Enter' && mode!=='flight' && !event.repeat && !event.target.closest?.('button')) {
+  if (event.code==='Enter' && mode!=='flight' && !event.repeat && !event.target.closest?.('button,select')) {
     event.preventDefault(); action(); return;
   }
   if (!gameKeys.has(event.code) || (event.code==='Space' && event.target.closest?.('button'))) return;
@@ -217,6 +369,12 @@ for (const button of document.querySelectorAll('[data-key]')) {
   });
 }
 $('action').addEventListener('click',action);
+$('replay').addEventListener('click',start);
+$('sortie').addEventListener('change',()=>{
+  if (mode==='flight'||mode==='pause') return;
+  const index=Number($('sortie').value);
+  if (sorties[index]) selectSortie(index);
+});
 $('sound').addEventListener('click',setSound);
 $('pause').addEventListener('click',pause);
 function notice(message) {
@@ -255,15 +413,15 @@ function step(dt) {
       p.departed=true;
       p.y=1;
       p.vy=12;
-      notice('Airborne. Follow the coast east toward the station.');
+      notice('Airborne. '+sortie.route);
       tone(165,245,.14,.04);
     } else if (p.photo && p.speed<6 && onRunway(p.x)) {
-      finish(true,'FILM HOME','You stayed unseen, photographed the station, and brought the film back intact.');
+      finish(true,'FILM HOME','You stayed unseen and brought every required photo back intact.');
       return;
     }
   } else {
     const stall=p.speed<65 && p.y>floor+1;
-    const lift=Math.sin(p.pitch)*p.speed*.82+(p.speed-115)*.2-11-(stall?38:0)-(turning?10:0);
+    const lift=Math.sin(p.pitch)*p.speed*.82+(p.speed-115)*.2-11-(stall?38:0)-(turning?10:0)+windAt(p.x,p.seconds);
     p.vy+= (lift-p.vy)*Math.min(1,dt*2.6);
     p.y+=p.vy*dt;
     if (p.y>305) { p.y=305; p.vy=Math.min(0,p.vy); }
@@ -296,20 +454,30 @@ function step(dt) {
     }
     if (p.y>floor+45) p.bounced=false;
   }
-  p.cover=clouds.some(c=>Math.abs(p.x-c.x)<c.w*.45 && Math.abs(p.y-c.y)<c.h*.42);
-  const distance=Math.abs(p.x-target);
-  const watched=distance<730 && !p.cover && !p.grounded;
-  p.sight=clamp(p.sight+(watched?(.10+.12*(1-distance/730))*(p.y>155?.77:1):-.44)*dt,0,1);
+  p.cover=sortie.clouds.some(c=>Math.abs(p.x-c.x)<c.w*.45 && Math.abs(p.y-c.y)<c.h*.42);
+  let watch=0;
+  if (!p.cover&&!p.grounded) for (const site of sortie.targets) {
+    const distance=Math.abs(p.x-site.x);
+    if (distance>=site.watchRange) continue;
+    const sweep=site.beam&&Math.abs(p.x-beamX(site,p.seconds))<BEAM_HALF_WIDTH;
+    const rate=(.10+.12*(1-distance/site.watchRange))*site.watchScale+(sweep?.15:0);
+    watch=Math.max(watch,rate*(p.y>155?.77:1));
+  }
+  p.sight=clamp(p.sight+(watch||-.44)*dt,0,1);
   if (p.sight>=1) {
-    finish(false,'SPOTTED','The lookout saw you. Use the last cloud bank and spend less time over the station.');
+    finish(false,'SPOTTED','The lookout saw you. Use the cloud banks and spend less time in view.');
     return;
   }
-  const linedUp=distance<335 && p.y>=64 && p.y<=153 && Math.abs(p.pitch)<.23 && Math.abs(p.vy)<32 && !p.cover && !turning && !p.grounded;
-  if (!p.photo) {
-    p.exposure=clamp(p.exposure+(held.has('Space')&&linedUp?dt:-2*dt),0,.76);
-    if (p.exposure>=.76) {
-      p.photo=true;
-      notice('Photo secured. Turn west for the grass strip.');
+  const active=targetAhead()?.index;
+  for (const [index,site] of sortie.targets.entries()) {
+    const film=p.frames[index];
+    if (film.captured) continue;
+    const exposing=index===active&&held.has('Space')&&canExpose(p,site);
+    film.exposure=clamp(film.exposure+(exposing?dt:-2*dt),0,site.hold);
+    if (film.exposure>=site.hold) {
+      film.captured=true;
+      p.photo=p.frames.every(frame=>frame.captured);
+      notice(p.photo?'Film secured. Turn west for the grass strip.':'Photo secured. Continue to the next station.');
       tone(470,220,.18);
     }
   }
@@ -320,20 +488,22 @@ function updateStatus() {
   $('pause').hidden=mode!=='flight' && mode!=='pause';
   $('pause').textContent=mode==='pause'?'Resume':'Pause';
   const p=plane;
-  const distance=Math.abs(p.x-target);
+  $('sortie').disabled=mode==='flight'||mode==='pause';
+  const target=targetAhead()?.site;
+  const distance=target?Math.abs(p.x-target.x):Infinity;
   let phase, message;
-  if (mode==='brief') [phase,message]=['BRIEFING','Use cloud cover. Leave it only when you’re ready to shoot.'];
+  if (mode==='brief') [phase,message]=['BRIEFING',sortie.route];
   else if (mode==='pause') [phase,message]=['PAUSED','Press P or resume the sortie.'];
   else if (mode==='win') [phase,message]=['COMPLETE','Aircraft and film safely returned.'];
   else if (mode==='loss') [phase,message]=['SORTIE LOST','Fly again to retry the mission.'];
   else if (p.noticeTime>0) [phase,message]=[p.photo?'RETURN':'IN FLIGHT',p.notice];
   else if (p.grounded && !p.departed) [phase,message]=['TAKEOFF','Hold W for power. Pull up at 91 kn.'];
-  else if (p.grounded) [phase,message]=[p.photo?'LANDING':'ON THE STRIP',p.photo?'Hold S until the plane stops.':'The camera is still empty. Take off and head east.'];
+  else if (p.grounded) [phase,message]=[p.photo?'LANDING':'ON THE STRIP',p.photo?'Hold S until the plane stops.':'Film incomplete. Take off and head to the remaining station.'];
   else if (p.speed<65) [phase,message]=['STALL','Add power and lower the nose.'];
-  else if (p.photo) [phase,message]=['RETURN',p.dir===1?'Press X to turn west.':'Land westbound. Aim for 70–100 kn and a shallow descent.'];
+  else if (p.photo) [phase,message]=['RETURN',p.dir===1?'Press X to turn west.':(p.x>1700&&sortie.returnRoute?sortie.returnRoute:'Land westbound. Aim for 70–100 kn and a shallow descent.')];
   else if (p.cover) [phase,message]=['IN CLOUD','Hidden from the lookout. Get below the cloud edge for the shot.'];
-  else if (distance<410) [phase,message]=['PHOTO RUN','Fly level at 64–153 ft and hold the photo control.'];
-  else [phase,message]=['OUTBOUND','Head east. Aim for about 110 ft before the last cloud bank.'];
+  else if (distance<(target?.range??0)+75) [phase,message]=['PHOTO RUN','Fly level at '+target.min+'–'+target.max+' ft and hold the photo control.'];
+  else [phase,message]=['OUTBOUND',sortie.route];
   const status=phase+'|'+message;
   if (status!==lastStatus) {
     $('phase').textContent=phase;
@@ -388,6 +558,7 @@ function sky() {
     const y=246+hash(i+825)*74;
     rect(x,y,4+hash(i+930)*26,1,i%3===0?'#77a096':'#4e8280');
   }
+  if (sortie.tint) rect(0,0,W,H,sortie.tint);
 }
 function terrainArt() {
   for (let x=0;x<W;x+=3) {
@@ -398,7 +569,8 @@ function terrainArt() {
     if (a < -21) continue;
     const y=sy(a)+(a<=0?0:Math.floor(n*3));
     rect(x,y,3,H-y,n>.65?'#263d38':'#213632');
-    rect(x,y+5,3,23+n*14,n>.58?'#4a5842':'#3b4e3e');
+    const rock=sortie.chalk&&a>55?(n>.58?'#867c66':'#756e5c'):(n>.58?'#4a5842':'#3b4e3e');
+    rect(x,y+5,3,23+n*14,rock);
     rect(x,y,3,4,onRunway(wx)?'#a5a46a':n>.6?'#9c9d62':'#748352');
     if (n>.48) rect(x,y+9+Math.floor(n*30),3,2,'#637155');
     if (!onRunway(wx) && a>4 && n>.84) {
@@ -429,8 +601,8 @@ function terrainArt() {
     rect(hangar+12,GROUND-9,19,1,'#849171');
   }
 }
-function stationArt() {
-  const x=sx(target), y=sy(33);
+function stationArt(site) {
+  const x=sx(site.x), y=sy(altitude(site.x));
   if(x<-72||x>W+72) return;
   for(let i=-55;i<64;i+=9) {
     rect(x+i,y-7,2,8,'#263538');
@@ -453,6 +625,32 @@ function stationArt() {
   poly([[x-16,y-41],[x-9,y-35],[x+7,y-34],[x+17,y-40],[x+11,y-33],[x+1,y-30],[x-9,y-33]],'#e2b180');
   rect(x-1,y-49,2,14,'#553f3d');
   rect(x-2,y-50,4,3,Math.sin(visualTime*6)>0?'#ffe49a':'#d67e59');
+}
+function hazardArt() {
+  for (const site of sortie.targets) {
+    if (!site.beam) continue;
+    const source=sx(site.x);
+    const beam=beamX(site,plane.seconds);
+    const left=sx(beam-BEAM_HALF_WIDTH), right=sx(beam+BEAM_HALF_WIDTH);
+    if (Math.max(source,right)<0||Math.min(source,left)>W) continue;
+    const lamp=sy(altitude(site.x))-39;
+    rect(left,31,right-left,GROUND-31,'#ffe18e1b');
+    poly([[source,lamp],[left,31],[right,31]],'#ffe18e2a');
+    for (const edge of [left,right]) rect(edge,31,1,GROUND-31,'#ffe18e44');
+    rect(left,31,Math.max(1,right-left),2,'#ffe18ec0');
+  }
+  for (const zone of sortie.gusts??[]) {
+    const left=Math.max(0,sx(zone.start)), right=Math.min(W,sx(zone.end));
+    if (left>=right) continue;
+    for (let i=0;i<26;i++) {
+      const width=8+Math.round(hash(i+90)*21);
+      const offset=(hash(i+10)*right+visualTime*(10+hash(i+40)*14))%(right-left);
+      const x=left+offset, y=56+hash(i+80)*145;
+      rect(x,y,Math.min(width,right-x),1,'#e8f1ba8c');
+    }
+    const center=sx((zone.start+zone.end)/2);
+    label('GUSTS',center-15,54,'#f5e8a4');
+  }
 }
 function cloudArt(c,foreground=false) {
   const x=sx(c.x), y=sy(c.y);
@@ -504,19 +702,27 @@ function instruments() {
   label('PWR',10,25,'#b2bd99');
   meter(35,20,46,p.throttle,'#dbb877');
   label('V/S '+(p.vy>0?'+':'')+Math.round(p.vy),94,25,'#b2bd99');
+  if (Math.abs(windAt(p.x,p.seconds))>3) label('WND',156,25,'#f5e8a4');
   const mapX=204,mapW=214,mapY=17;
   const routeX=x=>mapX+clamp((x+140)/6340,0,1)*mapW;
   rect(mapX,mapY,mapW,1,'#7a886f');
   rect(routeX(runway.start),mapY-2,routeX(runway.end)-routeX(runway.start),5,'#bcd291');
-  rect(routeX(target)-2,mapY-2,5,5,'#e0a771');
+  for (const zone of sortie.gusts??[]) rect(routeX(zone.start),mapY+4,routeX(zone.end)-routeX(zone.start),2,'#e2da9a');
+  for (const [index,site] of sortie.targets.entries()) {
+    rect(routeX(site.x)-2,mapY-2,5,5,p.frames[index].captured?'#bcd291':'#e0a771');
+  }
   rect(routeX(p.x)-1,mapY-7,3,14,'#fff0c5');
-  label('FILM '+(p.photo?'OK':p.exposure>0?'EXPOSING':'EMPTY'),440,13,p.photo?'#c9df96':undefined);
-  if (p.exposure>0&&!p.photo) meter(440,20,86,p.exposure/.76,'#c9df96');
+  const active=targetAhead();
+  const exposure=active?p.frames[active.index].exposure:0;
+  const count=p.frames.filter(frame=>frame.captured).length;
+  label('FILM '+count+'/'+p.frames.length,440,13,p.photo?'#c9df96':undefined);
+  if (active&&exposure>0) meter(440,20,86,exposure/active.site.hold,'#c9df96');
   label(p.cover?'COVER':'LOOKOUT',542,13,p.cover?'#c9df96':undefined);
   meter(542,20,87,p.sight,p.sight>.68?'#ff8c74':'#f3bd75');
-  if (!p.photo && !p.cover && Math.abs(p.x-target)<390) {
-    const x=sx(target), y=sy(91);
-    const ready=p.y>=64 && p.y<=153 && Math.abs(p.pitch)<.23 && Math.abs(p.vy)<32 && !p.turn && !p.grounded && Math.abs(p.x-target)<335;
+  if (active&&!p.cover&&Math.abs(p.x-active.site.x)<active.site.range+55) {
+    const {site}=active;
+    const x=sx(site.x), y=sy((site.min+site.max)/2);
+    const ready=canExpose(p,site);
     const color=ready?'#ffda8b':'#e6e4bb';
     for(const dx of [-1,1]) for(const dy of [-1,1]) {
       rect(x+dx*23-(dx>0?7:0),y+dy*15,8,1,color);
@@ -527,11 +733,12 @@ function instruments() {
 }
 function draw() {
   const attract=mode==='brief';
-  if (attract) cam=3480;
+  if (attract) cam=sortie.targets[0].x-700;
   sky();
-  for (const cloud of clouds) cloudArt(cloud);
+  for (const cloud of sortie.clouds) cloudArt(cloud);
   terrainArt();
-  stationArt();
+  hazardArt();
+  for (const site of sortie.targets) stationArt(site);
   if (attract) {
     planeArt(477,103+Math.sin(visualTime*1.55)*4,.09,1,Math.floor(visualTime*22)%2);
   } else {
@@ -539,7 +746,7 @@ function draw() {
     if (plane.cover) g.globalAlpha=.68;
     planeArt(sx(plane.x),sy(plane.y)-9,plane.pitch,plane.dir,Math.floor(visualTime*(8+plane.throttle*30))%2);
     g.restore();
-    if (plane.cover) for (const cloud of clouds) cloudArt(cloud,true);
+    if (plane.cover) for (const cloud of sortie.clouds) cloudArt(cloud,true);
     instruments();
   }
 }
@@ -563,6 +770,8 @@ function frame(timestamp) {
   draw();
   requestAnimationFrame(frame);
 }
+initMenu();
+selectSortie(0);
 requestAnimationFrame(frame);
 </script>
 </body>
